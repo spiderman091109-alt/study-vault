@@ -8,6 +8,7 @@ import {
   signInWithRedirect,
   signOut,
 } from 'firebase/auth';
+import { doc, getDoc, getFirestore, setDoc } from 'firebase/firestore';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyA9J_RtKASWKd-V6j0Bmnrv1RLRQQgTza4',
@@ -21,6 +22,7 @@ const firebaseConfig = {
 
 export const firebaseApp = initializeApp(firebaseConfig);
 export const firebaseAuth = getAuth(firebaseApp);
+export const firestoreDb = getFirestore(firebaseApp);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
@@ -77,5 +79,61 @@ export async function signOutFirebase() {
     await signOut(firebaseAuth);
   } catch {
     // ignore
+  }
+}
+
+export interface VaultBackup {
+  subjects: Array<{
+    name: string;
+    code: string;
+    semester: number;
+    color: string;
+    description: string;
+    units: Array<{ unitNumber: number; title: string; isCompleted: boolean }>;
+  }>;
+  exams: Array<{
+    title: string;
+    subjectName: string;
+    examDate: string;
+    examType: string;
+  }>;
+  updatedAt: string;
+}
+
+function backupKey(email: string) {
+  return `studyvault_backup_${email.trim().toLowerCase()}`;
+}
+
+export async function saveUserVaultBackup(email: string, data: VaultBackup) {
+  const key = backupKey(email);
+  try {
+    localStorage.setItem(key, JSON.stringify(data));
+  } catch {
+    // ignore storage quota errors
+  }
+  try {
+    await setDoc(doc(firestoreDb, 'studyvault_backups', email.trim().toLowerCase()), data, { merge: true });
+  } catch {
+    // Firestore may not be enabled or rules may restrict unauthenticated writes
+  }
+}
+
+export async function loadUserVaultBackup(email: string): Promise<VaultBackup | null> {
+  const key = backupKey(email);
+  try {
+    const snap = await getDoc(doc(firestoreDb, 'studyvault_backups', email.trim().toLowerCase()));
+    if (snap.exists()) {
+      const cloud = snap.data() as VaultBackup;
+      localStorage.setItem(key, JSON.stringify(cloud));
+      return cloud;
+    }
+  } catch {
+    // fallback to localStorage
+  }
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as VaultBackup) : null;
+  } catch {
+    return null;
   }
 }

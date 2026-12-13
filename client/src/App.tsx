@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { api } from './api';
+import { loadUserVaultBackup, saveUserVaultBackup } from './firebase';
 import type { StudyDocument, Subject } from './types';
 import { Layout } from './components/Layout';
 import { UploadModal } from './components/UploadModal';
@@ -30,12 +31,65 @@ function AuthenticatedApp() {
   }>({});
   const [previewDoc, setPreviewDoc] = useState<StudyDocument | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const restoredForUserRef = useRef<string | null>(null);
 
   const loadSubjects = useCallback(async () => {
     if (!user) return;
     try {
-      const { subjects: list } = await api.subjects.list();
+      const [{ subjects: list }, dash] = await Promise.all([api.subjects.list(), api.dashboard.get()]);
+      if (list.length === 0 && dash.upcomingExams.length === 0 && restoredForUserRef.current !== user.email) {
+        restoredForUserRef.current = user.email;
+        const backup = await loadUserVaultBackup(user.email);
+        if (backup && (backup.subjects.length > 0 || backup.exams.length > 0)) {
+          for (const s of backup.subjects) {
+            await api.subjects.create({
+              name: s.name,
+              code: s.code,
+              semester: s.semester,
+              color: s.color,
+              description: s.description,
+              units: s.units.map((u) => ({ unitNumber: u.unitNumber, title: u.title })),
+            });
+          }
+          for (const ex of backup.exams) {
+            await api.dashboard.createExam({
+              title: ex.title,
+              subjectName: ex.subjectName,
+              examDate: ex.examDate,
+              examType: ex.examType,
+            });
+          }
+          const refreshed = await api.subjects.list();
+          setSubjects(refreshed.subjects);
+          setRefreshTrigger((n) => n + 1);
+          return;
+        }
+      }
+      restoredForUserRef.current = user.email;
       setSubjects(list);
+      if (list.length > 0 || dash.upcomingExams.length > 0) {
+        saveUserVaultBackup(user.email, {
+          subjects: list.map((s) => ({
+            name: s.name,
+            code: s.code,
+            semester: s.semester,
+            color: s.color,
+            description: s.description,
+            units: s.units.map((u) => ({
+              unitNumber: u.unitNumber,
+              title: u.title,
+              isCompleted: u.isCompleted,
+            })),
+          })),
+          exams: dash.upcomingExams.map((e) => ({
+            title: e.title,
+            subjectName: e.subjectName,
+            examDate: e.examDate,
+            examType: e.examType,
+          })),
+          updatedAt: new Date().toISOString(),
+        });
+      }
     } catch {
       // handled by individual pages if needed
     }

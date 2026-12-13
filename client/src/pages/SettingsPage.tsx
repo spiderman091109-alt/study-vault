@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { User as UserIcon, Sun, Moon, HardDrive, Save } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -20,6 +20,16 @@ export function SettingsPage() {
   const [currentSemester, setCurrentSemester] = useState(user?.currentSemester || 3);
   const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || AVATAR_PRESETS[0]);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      setFullName(user.fullName || '');
+      setCollegeName(user.collegeName || '');
+      setCourseBranch(user.courseBranch || '');
+      setCurrentSemester(user.currentSemester || 1);
+      setAvatarUrl(user.avatarUrl || AVATAR_PRESETS[0]);
+    }
+  }, [user]);
 
   if (!user) return null;
 
