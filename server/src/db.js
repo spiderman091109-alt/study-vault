@@ -4,8 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const dataDir = path.join(__dirname, '..', 'data');
-export const uploadsDir = path.join(__dirname, '..', 'uploads');
+const baseStorageDir = process.env.VERCEL ? '/tmp/studyvault' : path.join(__dirname, '..');
+const dataDir = path.join(baseStorageDir, 'data');
+export const uploadsDir = path.join(baseStorageDir, 'uploads');
 
 fs.mkdirSync(dataDir, { recursive: true });
 fs.mkdirSync(uploadsDir, { recursive: true });
