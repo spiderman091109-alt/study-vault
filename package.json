@@ -1,0 +1,14 @@
+{
+  "name": "studyvault",
+  "version": "1.0.0",
+  "private": true,
+  "description": "STUDYVAULT – Smart Student Academic Management Platform",
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c cyan,magenta \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
+    "build": "npm run build --prefix client",
+    "start": "npm run start --prefix server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
