@@ -139,19 +139,17 @@ router.post('/upload', upload.array('files', 10), (req, res) => {
     inRevisionList = 'false',
   } = req.body || {};
 
-  // Verify ownership of subject & unit if provided
+  // Verify ownership of subject & unit if provided (fallback to null if stale after cold start)
   let validSubjectId = null;
   if (subjectId && subjectId !== 'none') {
     const subj = db.prepare(`SELECT id FROM subjects WHERE id = ? AND user_id = ?`).get(subjectId, req.userId);
-    if (!subj) return res.status(403).json({ error: 'Invalid subject' });
-    validSubjectId = subj.id;
+    if (subj) validSubjectId = subj.id;
   }
 
   let validUnitId = null;
   if (unitId && unitId !== 'none') {
     const unit = db.prepare(`SELECT id FROM units WHERE id = ? AND user_id = ?`).get(unitId, req.userId);
-    if (!unit) return res.status(403).json({ error: 'Invalid unit' });
-    validUnitId = unit.id;
+    if (unit) validUnitId = unit.id;
   }
 
   let parsedTags = [];
