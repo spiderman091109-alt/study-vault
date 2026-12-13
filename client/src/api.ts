@@ -2,6 +2,14 @@ import type { DashboardData, Exam, FavoriteCollection, StudyDocument, Subject, U
 
 const TOKEN_KEY = 'studyvault_token';
 
+export const API_BASE =
+  import.meta.env.VITE_API_URL ||
+  (typeof window !== 'undefined' &&
+  window.location.hostname !== 'localhost' &&
+  window.location.hostname !== '127.0.0.1'
+    ? 'https://study-vault-server.vercel.app/api'
+    : '/api');
+
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
@@ -21,7 +29,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers['Content-Type'] = 'application/json';
   }
 
-  const res = await fetch(`/api${path}`, { ...options, headers });
+  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.error || `Request failed (${res.status})`);
@@ -34,7 +42,7 @@ export function getDocumentFileUrl(docId: string, opts: { download?: boolean; vi
   const params = new URLSearchParams({ token });
   if (opts.download) params.set('download', '1');
   if (opts.view) params.set('view', '1');
-  return `/api/documents/${docId}/file?${params.toString()}`;
+  return `${API_BASE}/documents/${docId}/file?${params.toString()}`;
 }
 
 export function uploadDocumentsWithProgress(
@@ -43,7 +51,7 @@ export function uploadDocumentsWithProgress(
 ): Promise<{ documents: StudyDocument[] }> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/documents/upload');
+    xhr.open('POST', `${API_BASE}/documents/upload`);
     const token = getToken();
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
 
